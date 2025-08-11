@@ -1,0 +1,85 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Web Crypto API Form Submission</title>
+</head>
+<body>
+    <form id="secureForm">
+        <label for="sensitiveData">Sensitive Data:</label>
+        <input type="text" id="sensitiveData" name="sensitiveData"><br><br>
+        <label for="sensitiveData2">Sensitive Data2:</label>
+        <input type="text" id="sensitiveData2" name="sensitiveData2"><br><br>
+        <button type="submit">Submit Securely</button>
+    </form>
+
+    <script>
+        const secureForm = document.getElementById('secureForm');
+
+        secureForm.addEventListener('submit', async (event) => {
+            event.preventDefault(); // Prevent default form submission
+
+            const sensitiveData = document.getElementById('sensitiveData').value;
+            const sensitiveData2 = document.getElementById('sensitiveData2').value;
+
+          //  sensitiveData.append(sensitiveData2);
+               const combinedData = sensitiveData + sensitiveData2;
+
+
+            // Generate a random 256-bit AES key
+            const key = await crypto.subtle.generateKey(
+                {
+                    name: "AES-GCM",
+                    length: 256,
+                },
+                true,
+                ["encrypt", "decrypt"]
+            );
+
+            // Generate a random 96-bit Initialization Vector (IV)
+            const iv = crypto.getRandomValues(new Uint8Array(12)); // 96 bits = 12 bytes
+
+            // Convert data to Uint8Array
+            const encoder = new TextEncoder();
+            const dataBytes = encoder.encode(combinedData);
+
+            // Encrypt the data
+            const encryptedData = await crypto.subtle.encrypt(
+                {
+                    name: "AES-GCM",
+                    iv: iv,
+                },
+                key,
+                dataBytes
+            );
+
+            // Export the key for server-side decryption
+            const exportedKey = await crypto.subtle.exportKey("raw", key);
+            const keyBase64 = btoa(String.fromCharCode(...new Uint8Array(exportedKey)));
+
+            // Convert encrypted data and IV to Base64 for transmission
+            const encryptedDataBase64 = btoa(String.fromCharCode(...new Uint8Array(encryptedData)));
+            const ivBase64 = btoa(String.fromCharCode(...iv));
+
+            // Create a FormData object
+            const formData = new FormData();
+            formData.append('encryptedData', encryptedDataBase64);
+            formData.append('iv', ivBase64);
+            formData.append('key', keyBase64);
+
+            // Send the encrypted data, IV, and key to the server
+            const response = await fetch('/submit-secure', {
+                method: 'POST',
+                body: formData
+            });
+
+            if (!response.ok) {
+    const text = await response.text();
+    console.error('Server error:', text);
+    return;
+}
+           const result = await response.json();
+           console.log(result);
+        });
+    </script>
+</body>
+</html>
